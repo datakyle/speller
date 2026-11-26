@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A spelling bee for a big screen. The crowd sees the word, the speller doesn't.">
+<meta name="theme-color" content="#A8650C">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Spelling Bee</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a slide deck. One full-screen slide at a time, advanced by click or arrow keys, host controls in a slim bar at the bottom. Tokens from the Kyle Bautista design system. */
+:root{
+  --canvas:#ffffff;--parchment:#f5f5f7;--raised:#ffffff;--inverse:#1d1d1f;
+  --ink:#1d1d1f;--body:#424245;--muted:#6e6e73;--faint:#86868b;
+  --on-inverse:#ffffff;--on-inverse-soft:#ababaf;
+  --hairline:#e0e0e5;--hairline-soft:#f0f0f3;
+  --blue:#0d74ce;--blue-hover:#0858a8;--on-blue:#ffffff;--blue-tint:#e8f2fb;
+  --warm:#B8906A;--layer-system:#8e8e93;
+  --sans:Inter,system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:18px;--r-pill:9999px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --canvas:#000000;--parchment:#1d1d1f;--raised:#2c2c2e;--inverse:#f5f5f7;
+  --ink:#f5f5f7;--body:#c7c7cc;--muted:#a1a1a6;--faint:#6e6e73;
+  --on-inverse:#1d1d1f;--on-inverse-soft:#6e6e73;
+  --hairline:#3a3a3c;--hairline-soft:#2c2c2e;
+  --blue:#4ea1ff;--blue-hover:#7ab8ff;--on-blue:#000000;--blue-tint:#0b2540;
+  --warm:#c9a27c;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --canvas:#000000;--parchment:#1d1d1f;--raised:#2c2c2e;--inverse:#f5f5f7;
+  --ink:#f5f5f7;--body:#c7c7cc;--muted:#a1a1a6;--faint:#6e6e73;
+  --on-inverse:#1d1d1f;--on-inverse-soft:#6e6e73;
+  --hairline:#3a3a3c;--hairline-soft:#2c2c2e;
+  --blue:#4ea1ff;--blue-hover:#7ab8ff;--on-blue:#000000;--blue-tint:#0b2540;
+  --warm:#c9a27c;color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--canvas);color:var(--body);font-family:var(--sans);font-size:16px;line-height:1.65;overflow:hidden}
+*{box-sizing:border-box}
+button,select,input{font-family:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+
+.deck{height:100%;display:flex;flex-direction:column}
+.slide-wrap{flex:1;min-height:0;position:relative;overflow:hidden}
+.slide{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column;
+  padding-block:clamp(24px,5vh,64px);
+  padding-left:max(20px,env(safe-area-inset-left,0px),5vw);padding-right:max(20px,env(safe-area-inset-right,0px),5vw);
+  animation:enter .35s ease both}
+.slide.parch{background:var(--parchment)}
+.slide.inv{background:var(--inverse);color:var(--on-inverse-soft)}
+@keyframes enter{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.slide{animation:none}*{transition:none!important}}
+
+.label{font-size:11px;line-height:1.4;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.inv .label{color:var(--on-inverse-soft)}
+h1,h2,h3{color:var(--ink);font-weight:600;margin:0;text-wrap:balance}
+.inv h1,.inv h2{color:var(--on-inverse)}
+.display{font-size:clamp(40px,7vw,96px);line-height:1.02;letter-spacing:-.03em}
+.section{font-size:clamp(28px,3.6vw,44px);line-height:1.1;letter-spacing:-.025em}
+.lead{font-size:clamp(17px,1.6vw,22px);line-height:1.55;max-width:44ch;margin:0}
+.plist select.field{max-width:220px}
+.caption{font-size:13px;line-height:1.5;color:var(--muted)}
+.center{margin:auto 0;display:flex;flex-direction:column;gap:20px}
+
+.btn{font-size:15px;font-weight:500;line-height:1;border-radius:var(--r-md);padding:14px 22px;cursor:pointer;border:1.5px solid var(--blue);background:var(--blue);color:var(--on-blue);transition:background-color .15s,border-color .15s,color .15s;display:inline-flex;align-items:center;gap:10px}
+.btn:hover{background:var(--blue-hover);border-color:var(--blue-hover)}
+.btn.ghost{background:transparent;color:var(--blue)}
+.btn.ghost:hover{background:var(--blue-tint)}
+.btn.quiet{background:transparent;border-color:var(--hairline);color:var(--ink)}
+.btn.quiet:hover{background:var(--hairline-soft)}
+.btn.big{font-size:clamp(16px,1.5vw,20px);padding:18px 30px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+kbd{font:500 11px/1 var(--sans);border:1px solid currentColor;border-radius:4px;padding:3px 5px;opacity:.7}
+.btn kbd{border-color:currentColor}
+
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;border-radius:var(--r-pill);padding:5px 11px;background:var(--hairline-soft);color:var(--ink)}
+.tag.blue{background:var(--blue-tint);color:var(--blue)}
+
+/* Title slide */
+.best{display:flex;flex-wrap:wrap;gap:8px 14px}
+.levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:8px}
+.lvl.adult{grid-column:1/-1;background:var(--raised);border:1px solid var(--hairline)}
+.lvl{background:var(--parchment);border-radius:var(--r-xl);padding:20px}
+.lvl b{display:block;color:var(--ink);font-weight:600;font-size:18px;letter-spacing:-.01em}
+.lvl .pts{font-variant-numeric:tabular-nums}
+@media (max-width:820px){.levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Setup slide */
+.setup{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:24px}
+@media (max-width:820px){.setup{grid-template-columns:1fr}}
+.card{background:var(--raised);border:1px solid var(--hairline);border-radius:var(--r-xl);padding:28px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.card h3{font-size:18px;letter-spacing:-.01em}
+.addrow{display:flex;gap:8px;flex-wrap:wrap}
+.field{border:1px solid var(--hairline);background:var(--canvas);color:var(--ink);border-radius:var(--r-sm);padding:11px 12px;font-size:15px;min-width:0}
+.addrow .field[type=text]{flex:1 1 160px}
+.plist{display:flex;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}
+.plist li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--hairline-soft)}
+.plist li:first-child{border-top:0}
+.plist .num{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.plist .nmwrap{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.plist .nm{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:var(--r-sm)}
+.x:hover{color:var(--ink);background:var(--hairline-soft)}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+.set label{color:var(--ink);font-size:15px}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px}
+.check input{margin-top:5px;accent-color:var(--blue);width:16px;height:16px}
+.note{font-size:13px;color:var(--muted);margin:0}
+
+/* Up next slide */
+.nextname{font-size:clamp(56px,11vw,160px);line-height:1;letter-spacing:-.035em;overflow-wrap:anywhere}
+.turnaround{display:flex;align-items:center;gap:14px;color:var(--ink);font-size:clamp(17px,1.6vw,22px)}
+
+/* Word slide */
+.wordtop{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.who{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--ink);font-weight:600;font-size:18px}
+.strikes{display:inline-flex;gap:6px}
+.strikes i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--faint);display:block}
+.strikes i.on{background:var(--ink);border-color:var(--ink)}
+.bigword{font-size:clamp(56px,12vw,180px);line-height:1;letter-spacing:-.03em;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.tiles{display:flex;flex-wrap:wrap;gap:6px}
+.tiles span{width:clamp(30px,3.4vw,48px);height:clamp(38px,4.2vw,58px);display:grid;place-items:center;background:var(--parchment);border-radius:var(--r-sm);color:var(--ink);font-weight:600;font-size:clamp(16px,2vw,26px);text-transform:uppercase}
+.tiles span.gap{background:transparent;width:12px}
+.meaning{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.meaning{grid-template-columns:1fr}}
+.mcard{background:var(--parchment);border-radius:var(--r-xl);padding:24px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.mcard p{margin:0;color:var(--ink);font-size:clamp(16px,1.5vw,21px);line-height:1.45}
+.mcard .pos{font-style:italic;color:var(--body)}
+.mcard.trap{background:transparent;border:1px solid var(--hairline)}
+.timer{height:6px;background:var(--hairline-soft);border-radius:var(--r-pill);overflow:hidden}
+.timer i{display:block;height:100%;background:var(--ink);border-radius:var(--r-pill);transition:width 1s linear}
+.timer.done i{background:var(--faint)}
+.wordstack{display:flex;flex-direction:column;gap:clamp(16px,3vh,32px);margin-top:clamp(16px,4vh,48px)}
+
+/* Result slide */
+.verdict{font-size:clamp(64px,12vw,170px);line-height:1;letter-spacing:-.035em}
+.pointsline{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:clamp(18px,2vw,26px);font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--warm);display:inline-block;flex:none}
+
+/* Standings */
+.standings{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.standings th{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--hairline)}
+.standings td{padding:14px 12px;border-bottom:1px solid var(--hairline-soft);color:var(--ink);font-size:clamp(15px,1.4vw,19px)}
+.standings td.r{width:56px;color:var(--muted)}
+.standings td.n{font-weight:600}
+.standings tr.out td{color:var(--faint)}
+.standings .num{text-align:right}
+.tablewrap{overflow-x:auto;background:var(--raised);border:1px solid var(--hairline);border-radius:var(--r-xl);padding:8px 16px}
+
+/* Champion slide */
+.champ{font-size:clamp(64px,13vw,190px);line-height:1;letter-spacing:-.035em;overflow-wrap:anywhere}
+.statrow{display:flex;gap:clamp(24px,5vw,72px);flex-wrap:wrap}
+.stat b{display:block;font-size:clamp(32px,4vw,56px);font-weight:600;color:var(--on-inverse);letter-spacing:-.025em;font-variant-numeric:tabular-nums;line-height:1.1}
+.hall{display:flex;flex-direction:column;gap:0;list-style:none;margin:0;padding:0}
+.hall li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--hairline-soft);color:var(--ink);font-variant-numeric:tabular-nums}
+.hall li span{color:var(--muted);font-size:13px}
+
+/* Host bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--hairline);background:var(--canvas);
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar .grp{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar .btn{padding:11px 16px;font-size:14px}
+.counter{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.credit{font-size:13px;color:var(--muted)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+
+</head>
+<body>
+<div class="deck">
+  <div class="slide-wrap" id="stage"></div>
+  <div class="bar" id="bar"></div>
+</div>
+
+<script>
+// [word, part of speech, definition, example sentence, spelling trap]
+const LEVELS = [
+{id:"k1",name:"Beginner",grades:"Grades K–1",pts:1},
+{id:"g23",name:"Easy",grades:"Grades 2–3",pts:2},
+{id:"g45",name:"Medium",grades:"Grades 4–5",pts:3},
+{id:"g68",name:"Hard",grades:"Grades 6–8",pts:4},
+{id:"g912",name:"Expert",grades:"Grades 9–12",pts:5},
+{id:"a-everyday",name:"Adult Everyday",grades:"Adults · common words that trip people up",pts:6,adult:true},
+{id:"a-food",name:"Food & Drink",grades:"Adults · menus and kitchens",pts:6,adult:true},
+{id:"a-borrowed",name:"Borrowed Words",grades:"Adults · French, German, Italian and more",pts:6,adult:true},
+{id:"a-science",name:"Science & Medicine",grades:"Adults · labs and doctor's offices",pts:6,adult:true},
+{id:"a-work",name:"Money, Law & Work",grades:"Adults · the office and the courtroom",pts:6,adult:true},
+{id:"a-places",name:"Places & Names",grades:"Adults · maps and famous people",pts:6,adult:true},
+{id:"a-mix",name:"Adult Mix",grades:"Adults · every adult category",pts:6,adult:true}
+];
+const LV = Object.fromEntries(LEVELS.map(l => [l.id, l]));
+const LADDER = ["k1","g23","g45","g68","g912","a-mix"];
+const WORDS = {
+"k1":[["apple","noun","A round fruit with red, green or yellow skin.","She packed an apple in her lunch box.","Double p."],
+["happy","adjective","Feeling glad or pleased.","The puppy was happy to see us.","Double p, ends in y."],
+["jump","verb","To push yourself off the ground with your legs.","Can you jump over the puddle?",""],
+["green","adjective","The colour of grass and leaves.","The frog sat on a green leaf.","Double e."],
+["friend","noun","A person you like and enjoy spending time with.","My friend sits next to me at lunch.","i before e: fr-i-e-nd."],
+["school","noun","A place where children go to learn.","We walk to school every morning.","The ch makes a k sound."],
+["house","noun","A building where people live.","Their house has a red door.","Ends in a silent e."],
+["water","noun","The clear liquid that falls as rain and fills rivers.","Drink some water after you play.",""],
+["little","adjective","Small in size.","The little bird hopped on the fence.","Double t."],
+["today","noun","This day.","Today is my sister's birthday.",""],
+["mother","noun","A female parent.","His mother read him a story.",""],
+["garden","noun","A piece of ground where flowers or vegetables grow.","We planted carrots in the garden.",""],
+["rabbit","noun","A small animal with long ears and a fluffy tail.","The rabbit hopped into the bushes.","Double b."],
+["yellow","adjective","The colour of a ripe banana.","She wore a yellow raincoat.","Double l."],
+["smile","verb","To turn up the corners of your mouth to show you are happy.","Smile for the picture!","Ends in a silent e."],
+["cloud","noun","A white or grey shape floating in the sky.","That cloud looks like a dragon.",""],
+["kitten","noun","A young cat.","The kitten chased a ball of yarn.","Double t."],
+["pencil","noun","A tool for writing or drawing.","Sharpen your pencil before the test.","The c sounds like s."],
+["window","noun","An opening in a wall, with glass, that lets in light.","Look out the window at the snow.",""],
+["brown","adjective","The colour of chocolate or tree bark.","The dog has brown spots.",""],
+["sleep","verb","To rest with your eyes closed.","Bears sleep through the winter.","Double e."],
+["under","preposition","Below something.","The cat is hiding under the bed.",""],
+["again","adverb","One more time.","Can we play that game again?",""],
+["teacher","noun","A person who helps others learn.","Our teacher read us a funny book.",""],
+["birthday","noun","The day each year when someone was born.","We had cake on my birthday.","bir, not bur."],
+["orange","noun","A round, juicy fruit with a thick skin.","He peeled an orange for breakfast.",""],
+["flower","noun","The colourful part of a plant that blooms.","She picked a flower for her mom.",""],
+["purple","adjective","A colour made by mixing red and blue.","Grapes can be purple or green.",""],
+["sister","noun","A girl who has the same parents as you.","My sister taught me to ride a bike.",""],
+["puppy","noun","A young dog.","The puppy licked my hand.","Double p."],
+["blue","adjective","The colour of a clear sky.","He has a blue backpack.","Ends in a silent e."],
+["frog","noun","A small green animal that jumps and lives near water.","The frog jumped into the pond.",""],
+["milk","noun","A white drink that comes from cows.","I had milk with my cookies.",""],
+["play","verb","To do something for fun.","Let's play tag at recess.",""],
+["ride","verb","To sit on and move with a bike, horse or car.","I can ride my bike without help.","Ends in a silent e."],
+["star","noun","A bright point of light in the night sky.","Make a wish on the first star.",""],
+["duck","noun","A bird that swims and says quack.","The duck swam across the lake.","ck at the end."],
+["cake","noun","A sweet baked dessert.","We ate chocolate cake at the party.","Ends in a silent e."],
+["rain","noun","Water that falls from clouds.","The rain made puddles everywhere.","ai in the middle."],
+["bike","noun","A bicycle; a two-wheeled ride you pedal.","He rode his bike to the park.","Ends in a silent e."]],
+"g23":[["because","conjunction","For the reason that.","We stayed inside because it was raining.","Ends in -ause."],
+["favorite","adjective","Liked more than all the others.","Pizza is my favorite food.",""],
+["surprise","noun","Something you did not expect.","The party was a big surprise.","The first r is easy to drop: sur-prise."],
+["answer","noun","A reply to a question.","Raise your hand if you know the answer.","Silent w."],
+["castle","noun","A large, strong building with thick walls and towers.","The king lived in a stone castle.","Silent t."],
+["enough","adjective","As much as you need.","Do we have enough chairs for everyone?","-ough sounds like uff."],
+["piece","noun","A part of something.","Can I have a piece of cake?","i before e."],
+["minute","noun","Sixty seconds.","Wait one minute, please.",""],
+["laugh","verb","To make sounds that show you think something is funny.","His jokes always make me laugh.","-augh sounds like aff."],
+["guess","verb","To give an answer without knowing for sure.","Guess how many jelly beans are in the jar.","Silent u after the g."],
+["ocean","noun","A very large body of salt water.","Whales swim in the ocean.","The c sounds like sh."],
+["through","preposition","In one side and out the other.","The train went through the tunnel.","Not thru."],
+["caught","verb","Past tense of catch.","She caught the ball with one hand.","-augh- with a silent gh."],
+["believe","verb","To think something is true.","I believe you can do it.","i before e."],
+["built","verb","Past tense of build.","They built a fort out of blankets.","u before i."],
+["often","adverb","Many times.","We often go to the park on Sundays.","The t is usually silent."],
+["cousin","noun","The child of your aunt or uncle.","My cousin is visiting this summer.","ou sounds like u."],
+["whistle","verb","To make a high sound by blowing through your lips.","Can you whistle a song?","Starts with wh, silent t."],
+["island","noun","A piece of land with water all around it.","We took a boat to the island.","Silent s."],
+["Wednesday","noun","The day of the week after Tuesday.","We have art class on Wednesday.","Silent d: Wed-nes-day."],
+["animal","noun","A living thing that can move and eat, like a dog or bird.","The zoo has animals from every continent.",""],
+["morning","noun","The early part of the day.","I eat cereal every morning.",""],
+["thought","verb","Past tense of think.","I thought it would rain today.","-ough- with a silent gh."],
+["family","noun","A group of people related to each other.","My family eats dinner together.",""],
+["eight","noun","The number after seven.","The spider has eight legs.","eigh sounds like ay."],
+["people","noun","Men, women and children.","Lots of people came to the parade.","The o is silent: pe-o-ple."],
+["knife","noun","A tool with a sharp blade for cutting.","Use a knife to spread the butter.","Silent k."],
+["write","verb","To put words on paper or a screen.","Write your name at the top.","Silent w."],
+["color","noun","Red, blue, yellow and the rest.","What color is your bedroom?","-or at the end."],
+["quiet","adjective","Making little or no noise.","Please be quiet in the library.","Not quite: i before e."],
+["heard","verb","Past tense of hear.","I heard a noise outside.","ear in the middle."],
+["carry","verb","To hold something and take it somewhere.","Can you carry this box?","Double r."],
+["every","adjective","Each one, with none left out.","Every student gets a sticker.","Three syllables hide in two: ev-ery."],
+["busy","adjective","Having lots to do.","Mom is busy cooking dinner.","u sounds like i."],
+["buy","verb","To get something by paying money.","Let's buy some apples.","Silent u."],
+["tomorrow","noun","The day after today.","We go to the zoo tomorrow.","One m, two r's."],
+["pretty","adjective","Nice to look at.","She drew a pretty butterfly.","Double t."],
+["breakfast","noun","The first meal of the day.","We had pancakes for breakfast.","break + fast."],
+["earth","noun","The planet we live on.","The earth goes around the sun.","ear at the start."],
+["holiday","noun","A special day when people celebrate or rest.","Thanksgiving is my favorite holiday.","holi-, not holly-."]],
+"g45":[["beautiful","adjective","Very pleasing to look at.","The sunset was beautiful tonight.","Starts with beau."],
+["different","adjective","Not the same.","My brother and I like different songs.","Double f: dif-fer-ent."],
+["library","noun","A place where books are kept for people to borrow.","I borrowed three books from the library.","Two r's: li-brar-y."],
+["calendar","noun","A chart of the days, weeks and months of a year.","Mark the trip on the calendar.","Ends in -ar, not -er."],
+["February","noun","The second month of the year.","February is the shortest month.","Don't forget the first r: Feb-ru-ary."],
+["special","adjective","Different from others in a good way.","Grandma made a special dinner.","-cial, not -shul."],
+["measure","verb","To find the size or amount of something.","Use a ruler to measure the line.","-ea- in the middle."],
+["science","noun","The study of the natural world through experiments.","We grew beans in science class.","sc at the start."],
+["neighbor","noun","A person who lives next to or near you.","Our neighbor has a big dog.","-eigh- like in eight."],
+["journey","noun","A trip from one place to another.","The journey took six hours.","-our- in the middle."],
+["business","noun","A company, or the work of buying and selling.","Her mom runs a bakery business.","busi-, not bizz-."],
+["weight","noun","How heavy something is.","The vet checked the dog's weight.","eigh, like eight."],
+["question","noun","Something you ask to get an answer.","Can I ask a question?","-tion sounds like chun."],
+["probably","adverb","Very likely.","It will probably snow tonight.","Three syllables: prob-ab-ly."],
+["knowledge","noun","What you know and understand.","Reading builds your knowledge.","Silent k, and -edge at the end."],
+["interesting","adjective","Holding your attention.","That was an interesting movie.","inter + est + ing."],
+["address","noun","The number and street where someone lives.","Write your address on the envelope.","Double d, double s."],
+["chocolate","noun","A sweet brown food made from cocoa beans.","I love chocolate ice cream.","Three syllables: choc-o-late."],
+["dinosaur","noun","A large reptile that lived millions of years ago.","The T. rex is my favorite dinosaur.","-saur at the end."],
+["although","conjunction","Even though.","Although it was cold, we went swimming.","One l at the start."],
+["autumn","noun","The season between summer and winter; fall.","Leaves turn red in autumn.","Silent n."],
+["character","noun","A person in a story.","The main character is a brave girl.","ch sounds like k."],
+["opposite","adjective","Completely different, or across from.","Hot is the opposite of cold.","Double p, one s."],
+["straight","adjective","Not bent or curved.","Draw a straight line.","-aigh- in the middle."],
+["thumb","noun","The short, thick finger on your hand.","She gave a thumbs-up.","Silent b."],
+["sandwich","noun","Food between two slices of bread.","I had a turkey sandwich.","d in the middle: sand-wich."],
+["temperature","noun","How hot or cold something is.","The temperature dropped overnight.","Don't skip the a: tem-per-a-ture."],
+["vegetable","noun","A plant eaten as food, like carrots or peas.","Eat a vegetable with every meal.","veg-e-ta-ble."],
+["awkward","adjective","Clumsy or uncomfortable.","There was an awkward silence.","Two w's: a-w-k-w-a-r-d."],
+["ancient","adjective","Very, very old.","We studied ancient Egypt.","-cient sounds like shent."],
+["bicycle","noun","A vehicle with two wheels that you pedal.","He got a new bicycle.","bi-cy-cle: y in the middle."],
+["captain","noun","The leader of a team or ship.","She is captain of the soccer team.","-tain at the end."],
+["daughter","noun","A girl child of a parent.","Their daughter plays violin.","-augh- with a silent gh."],
+["delicious","adjective","Tasting very good.","The soup was delicious.","-cious at the end."],
+["enormous","adjective","Very large.","The whale was enormous.","-ous at the end."],
+["freight","noun","Goods carried by truck, train or ship.","The freight train was a mile long.","eigh, like eight."],
+["imagine","verb","To make a picture in your mind.","Imagine you can fly.","One m, ends in -ine."],
+["scissors","noun","A tool with two blades for cutting.","Pass me the scissors.","sc at the start, double s in the middle."],
+["squirrel","noun","A small furry animal with a bushy tail.","The squirrel buried an acorn.","Double r, ends in -el."],
+["tongue","noun","The soft muscle in your mouth used for tasting.","The dog stuck out its tongue.","-gue at the end."]],
+"g68":[["necessary","adjective","Needed; required.","Is it necessary to bring a coat?","One collar, two sleeves: one c, two s's."],
+["separate","verb","To keep apart or divide.","Separate the eggs from the flour.","There's a rat in separate."],
+["government","noun","The group of people who run a country, state or city.","The government built a new bridge.","Don't drop the n: govern-ment."],
+["environment","noun","The natural world, or the surroundings you live in.","Recycling helps protect the environment.","Iron in the middle: env-iron-ment."],
+["restaurant","noun","A place where you buy and eat meals.","We ate at a Mexican restaurant.","-au- in the middle."],
+["vacuum","noun","A machine that cleans by sucking up dirt.","Please vacuum the living room.","One c, two u's."],
+["mischievous","adjective","Liking to cause trouble in a playful way.","The mischievous puppy hid my shoe.","Three syllables. No -ious."],
+["conscience","noun","The inner sense of what is right and wrong.","Her conscience told her to return the wallet.","con + science."],
+["privilege","noun","A special right or advantage.","It was a privilege to meet the author.","No d: privi-lege."],
+["recommend","verb","To suggest something as good.","I recommend the chocolate cake.","One c, two m's."],
+["beginning","noun","The start of something.","The beginning of the movie was scary.","Double n before -ing."],
+["exaggerate","verb","To make something seem bigger than it is.","Don't exaggerate, it was a small spider.","Double g."],
+["discipline","noun","Training to follow rules or control your behavior.","Learning piano takes discipline.","sc in the middle."],
+["embarrass","verb","To make someone feel awkward or ashamed.","Please don't embarrass me in front of my friends.","Two r's, two s's."],
+["guarantee","noun","A promise that something will happen.","The store gives a one-year guarantee.","gua- at the start."],
+["immediately","adverb","Right away.","Call me immediately when you arrive.","Double m, and keep the e: immediate-ly."],
+["license","noun","An official paper that gives permission.","My dad renewed his driver's license.","c first, then s."],
+["lightning","noun","A flash of light in the sky during a storm.","The lightning lit up the whole sky.","No e. Lightening means making lighter."],
+["muscle","noun","Body tissue that tightens to make you move.","Running builds leg muscle.","Silent c."],
+["receipt","noun","A paper that shows what you paid.","Keep the receipt in case it doesn't fit.","Silent p."],
+["schedule","noun","A plan that lists times for events.","Check the bus schedule.","sch- at the start."],
+["sincerely","adverb","In an honest, true way.","I sincerely hope you feel better.","Keep the e: sincere-ly."],
+["villain","noun","The bad character in a story.","The villain tried to steal the treasure.","-ain, not -ian."],
+["achieve","verb","To succeed in doing something after effort.","She worked hard to achieve her goal.","i before e."],
+["column","noun","A tall post, or a vertical list of numbers or text.","Add up the numbers in each column.","Silent n at the end."],
+["foreign","adjective","From another country.","He speaks two foreign languages.","e before i: a rule breaker."],
+["height","noun","How tall something is.","Measure the height of the door.","e before i, ends in -ght."],
+["occasion","noun","A special event or time.","A wedding is a happy occasion.","Two c's, one s."],
+["definitely","adverb","Without any doubt.","I will definitely be there.","It has finite in it. No a."],
+["rhythm","noun","A regular, repeated pattern of sound or movement.","Clap along to the rhythm.","Only one vowel, and it's y."],
+["argument","noun","A disagreement, or a reason given for an idea.","They had an argument about chores.","Drop the e from argue."],
+["committee","noun","A group chosen to make decisions.","The committee planned the dance.","Double m, double t, double e."],
+["existence","noun","The state of being real.","Scientists debate the existence of life on Mars.","-ence, not -ance."],
+["humorous","adjective","Funny.","He gave a humorous speech.","humor + ous: no u after o."],
+["independent","adjective","Free from others' control.","She is very independent.","-ent, not -ant."],
+["jewelry","noun","Rings, necklaces and bracelets.","Grandma keeps her jewelry in a box.","jewel + ry."],
+["knowledgeable","adjective","Knowing a lot.","The guide was very knowledgeable.","Keep the e: knowledge-able."],
+["occasionally","adverb","Now and then.","We occasionally eat out.","Two c's, one s, two l's."],
+["pursue","verb","To chase or follow.","She wants to pursue a career in art.","pur-, not per-."],
+["unnecessary","adjective","Not needed.","Bringing an umbrella was unnecessary.","un + necessary: double n."]],
+"g912":[["accommodate","verb","To make room for, or adjust to fit someone's needs.","The hotel can accommodate two hundred guests.","Two c's and two m's."],
+["conscientious","adjective","Careful and thorough about doing work well.","She is a conscientious student who checks every answer.","conscience + -tious."],
+["bureaucracy","noun","A system run by many rules and officials.","The bureaucracy slowed down the permit.","bureau + -cracy."],
+["entrepreneur","noun","A person who starts and runs a business.","The young entrepreneur opened a bakery.","Ends in -eur."],
+["hemorrhage","noun","Heavy bleeding.","The doctors stopped the hemorrhage quickly.","-rrh- in the middle."],
+["maneuver","noun","A careful movement that needs skill.","Parallel parking is a tricky maneuver.","-euver at the end."],
+["millennium","noun","A period of one thousand years.","The year 2000 began a new millennium.","Double l, double n."],
+["occurrence","noun","Something that happens.","Snow in May is a rare occurrence.","Double c, double r, ends in -ence."],
+["perseverance","noun","Continued effort in spite of difficulty.","Her perseverance paid off at the finish line.","No extra r: perse-verance."],
+["playwright","noun","A person who writes plays.","Shakespeare is the most famous playwright.","wright (a maker), not write."],
+["questionnaire","noun","A list of questions used to gather information.","Please fill out the questionnaire.","Double n."],
+["surveillance","noun","Close watching of a person or place.","The bank is under video surveillance.","-eill- in the middle."],
+["threshold","noun","The bottom of a doorway; the point where something begins.","He paused at the threshold.","Only one h in the middle."],
+["acquiesce","verb","To accept something without protest.","She acquiesced to their request.","acq- then -esce."],
+["connoisseur","noun","An expert judge of food, art or another field.","He is a connoisseur of cheese.","Double n, double s."],
+["idiosyncrasy","noun","A habit or way of behaving unique to one person.","Humming while he works is his idiosyncrasy.","Ends in -asy, not -acy."],
+["pharaoh","noun","A ruler of ancient Egypt.","The pharaoh was buried in a pyramid.","-aoh at the end."],
+["silhouette","noun","A dark outline of someone against a lighter background.","We saw his silhouette in the window.","Silent h, ends in -ette."],
+["chauffeur","noun","A person paid to drive someone else.","The chauffeur opened the car door.","Double f, ends in -eur."],
+["camouflage","noun","Colours or patterns that help something blend in.","The soldier wore camouflage.","-ou- after cam."],
+["harass","verb","To annoy or pressure someone again and again.","Don't harass the animals at the zoo.","One r, two s's."],
+["indict","verb","To formally charge someone with a crime.","The grand jury voted to indict him.","Silent c. Sounds like in-dite."],
+["onomatopoeia","noun","A word that sounds like what it describes, such as buzz.","Sizzle is an example of onomatopoeia.","-poeia at the end."],
+["colonel","noun","A high-ranking military officer.","The colonel gave the order.","Sounds like kernel."],
+["fluorescent","adjective","Giving off very bright light or colour.","She wore a fluorescent green vest.","fluor-, not flour-, and -sc-."],
+["mnemonic","noun","A trick that helps you remember something.","ROY G BIV is a mnemonic for the rainbow.","Silent m at the start."],
+["pneumonia","noun","A serious infection of the lungs.","He was in the hospital with pneumonia.","Silent p."],
+["lieutenant","noun","A military officer below a captain.","The lieutenant led the patrol.","lieu- from French."],
+["rendezvous","noun","A planned meeting at a set time and place.","Our rendezvous point is the fountain.","Silent z and s."],
+["bourgeois","adjective","Typical of the comfortable middle class.","They lived a bourgeois life in the suburbs.","-geois at the end."],
+["acquaintance","noun","A person you know slightly.","He is an acquaintance from work.","acq- at the start, -ance at the end."],
+["anonymous","adjective","Without a name given.","The donor wished to stay anonymous.","-onym- in the middle."],
+["catastrophe","noun","A sudden disaster.","The flood was a catastrophe for the town.","Ends in -phe, sounds like fee."],
+["conscious","adjective","Awake and aware.","He was conscious after the fall.","-sc- then -ious."],
+["deceive","verb","To make someone believe something false.","Don't let the ad deceive you.","e before i after c."],
+["euphemism","noun","A mild word used in place of a harsh one.","Passed away is a euphemism for died.","eu- at the start."],
+["hierarchy","noun","A ranking of people or things by level.","The company has a strict hierarchy.","hier- then -archy."],
+["irresistible","adjective","Too tempting to refuse.","The smell of fresh bread was irresistible.","Double r, ends in -ible."],
+["prejudice","noun","An unfair opinion formed without facts.","We worked to fight prejudice.","pre- then -judice."],
+["psychology","noun","The study of the mind and behavior.","She is studying psychology in college.","Silent p, and -ych-."]],
+"a-everyday":[["supersede","verb","To take the place of something older.","The new rules supersede the old ones.","The only common English word ending in -sede."],
+["minuscule","adjective","Extremely small.","There was a minuscule crumb on the plate.","minus, not mini."],
+["weird","adjective","Strange or unusual.","That was a weird dream.","e before i: breaks the rule."],
+["publicly","adverb","Where everyone can see or hear.","He publicly thanked his team.","-icly, not -ically."],
+["misspell","verb","To spell a word wrong.","It's easy to misspell misspell.","mis + spell: double s."],
+["pastime","noun","Something you do for fun.","Baseball is America's pastime.","One s, one t."],
+["consensus","noun","General agreement among a group.","The team reached a consensus.","-sensus, not -census."],
+["ecstasy","noun","A feeling of overwhelming joy.","The fans screamed in ecstasy.","cs, then -asy."],
+["memento","noun","An object kept as a reminder.","The ticket stub is a memento of the concert.","mem-, not mom-."],
+["millionaire","noun","A person who has at least a million dollars.","He became a millionaire at thirty.","Double l, single n."],
+["cemetery","noun","A place where people are buried.","The old cemetery is on the hill.","Three e's, no a."],
+["gauge","noun","An instrument that measures something.","Check the fuel gauge.","a before u."],
+["pronunciation","noun","The way a word is said.","Her pronunciation of French is perfect.","pro-nun-ciation, not pronoun-."],
+["accidentally","adverb","By chance; not on purpose.","I accidentally deleted the file.","accidental + ly."],
+["maintenance","noun","The work of keeping something in good condition.","The elevator is closed for maintenance.","main-ten-ance, not maintain-ance."],
+["dumbbell","noun","A short bar with a weight on each end.","She lifted a ten-pound dumbbell.","dumb + bell: double b."],
+["sacrilegious","adjective","Disrespectful toward something sacred.","Pineapple on that pizza felt sacrilegious.","Not religious: sacri-legious."],
+["vacillate","verb","To keep changing your mind.","He vacillated between pizza and tacos.","One c, two l's."],
+["bellwether","noun","Something that shows where a trend is going.","That county is a bellwether for the election.","wether (a sheep), not weather."],
+["inoculate","verb","To give a vaccine to protect against disease.","The nurse will inoculate the children.","One n, one c."],
+["desiccate","verb","To dry out completely.","The sun will desiccate the fruit.","One s, two c's."],
+["liaison","noun","A connection or go-between for two groups.","She is the liaison between the two teams.","Two i's: l-i-a-i-s-o-n."],
+["noticeable","adjective","Easy to see or notice.","There was a noticeable change in the weather.","Keep the e: notice-able."],
+["judgment","noun","The ability to make good decisions.","Use your best judgment.","No e after the g in American spelling."],
+["indispensable","adjective","Absolutely necessary.","Coffee is indispensable on Monday morning.","Ends in -able, not -ible."],
+["drunkenness","noun","The state of being drunk.","Drunkenness is no excuse.","drunken + ness: double n."],
+["colleague","noun","A person you work with.","My colleague covered my shift.","-league at the end."],
+["grateful","adjective","Thankful.","I'm grateful for your help.","grate-, not great-."],
+["acquire","verb","To get or gain something.","The museum acquired a new painting.","acq- at the start."],
+["basically","adverb","In the most important ways.","It's basically finished.","-ally, not -ly."],
+["leisure","noun","Free time.","Read at your leisure.","e before i: a rule breaker."],
+["medieval","adjective","From the Middle Ages.","They toured a medieval castle.","medi + eval."],
+["nuisance","noun","Something annoying.","The barking dog is a nuisance.","-ui- in the middle."],
+["possession","noun","Something you own.","Her most prized possession is a guitar.","Two sets of double s."],
+["precede","verb","To come before.","A short film will precede the movie.","-cede, not -ceed."],
+["receive","verb","To get something given or sent.","Did you receive my email?","e before i after c."],
+["referred","verb","Past tense of refer.","She referred me to a specialist.","Double r before -ed."],
+["siege","noun","Surrounding a place to force it to give up.","The castle was under siege.","i before e."],
+["withhold","verb","To refuse to give.","The company will withhold your first paycheck.","with + hold: double h."],
+["tyranny","noun","Cruel and unfair use of power.","The people rose up against tyranny.","y after t, double n."],
+["absence","noun","The state of being away.","Her absence was noticed at the meeting.","-ence at the end, no s before the c."],
+["accessible","adjective","Easy to reach or use.","The building is wheelchair accessible.","Double c, double s, ends in -ible."],
+["aggressive","adjective","Ready to attack or push hard.","The dog was aggressive toward strangers.","Double g, double s."],
+["apparently","adverb","As far as anyone can tell.","Apparently, the store closed early.","Double p, -ent not -ant."],
+["appearance","noun","The way someone or something looks.","He changed his appearance for the role.","Double p, ends in -ance."],
+["amateur","noun","Someone who does something for fun, not pay.","She's an amateur photographer.","-eur at the end."],
+["bizarre","adjective","Very strange.","That was a bizarre coincidence.","One z, double r. Not bazaar."],
+["boundary","noun","A line that marks the edge of an area.","The fence marks the property boundary.","Don't drop the a: bound-a-ry."],
+["category","noun","A group of things that share something.","Pick a category for the quiz.","-egory, not -agory."],
+["changeable","adjective","Likely to change.","The weather here is changeable.","Keep the e: change-able."],
+["coolly","adverb","In a calm or unfriendly way.","She coolly ignored the insult.","cool + ly: double l."],
+["curiosity","noun","A strong wish to know or learn.","Curiosity got the better of him.","The u from curious drops out."],
+["deductible","noun","The amount you pay before insurance pays.","My car insurance has a $500 deductible.","Ends in -ible, not -able."],
+["desperate","adjective","Feeling that things are hopeless.","They were desperate for rain.","-per-, not -par-."],
+["dilemma","noun","A hard choice between two options.","Pizza or tacos: a real dilemma.","One l, double m."],
+["disappear","verb","To go out of sight.","The magician made the coin disappear.","One s, double p."],
+["disappoint","verb","To let someone down.","I didn't mean to disappoint you.","One s, double p."],
+["eighth","adjective","Number eight in a series.","She finished eighth in the race.","eight + h: the t stays."],
+["equipment","noun","The tools needed for a job or activity.","Pack the camping equipment.","No t before the m."],
+["exhilarate","verb","To make very happy and excited.","The roller coaster will exhilarate you.","Silent h after the x."],
+["familiar","adjective","Well known from seeing or hearing often.","Her face looks familiar.","-iar at the end."],
+["forty","noun","The number after thirty-nine.","He turned forty last week.","No u, even though four has one."],
+["forfeit","verb","To lose something as a penalty.","The team had to forfeit the game.","e before i: a rule breaker."],
+["glamorous","adjective","Attractive in an exciting, showy way.","Hollywood looks glamorous on TV.","glamour drops its u: glamor-ous."],
+["gorgeous","adjective","Very beautiful.","What a gorgeous view.","-geous at the end."],
+["grammar","noun","The rules for how words go together.","Check your grammar before you send it.","Ends in -ar, not -er."],
+["guidance","noun","Advice or direction.","Thanks for your guidance.","gui- with a silent u."],
+["hygiene","noun","Keeping yourself and things clean.","Good hygiene stops germs from spreading.","y then -giene."],
+["hypocrisy","noun","Saying one thing and doing another.","His hypocrisy annoyed everyone.","Ends in -isy, not -acy."],
+["inadvertent","adjective","Not done on purpose.","It was an inadvertent mistake.","-vert- then -ent."],
+["marshmallow","noun","A soft, spongy candy.","Toast a marshmallow over the fire.","-mallow, not -mellow."],
+["miniature","adjective","Very small; a tiny copy.","She collects miniature teapots.","Don't drop the a: mini-a-ture."],
+["mischief","noun","Playful bad behavior.","The kids were up to mischief.","i before e, and no extra i."],
+["ninth","adjective","Number nine in a series.","Bottom of the ninth inning.","nine drops its e."],
+["pamphlet","noun","A small, thin booklet.","Grab a pamphlet at the front desk.","-ph- in the middle."],
+["parallel","adjective","Side by side and never meeting.","Draw two parallel lines.","Double l in the middle, single l at the end."],
+["quarantine","noun","Keeping people apart to stop disease from spreading.","The ship was put in quarantine.","quar- then -antine."],
+["reminisce","verb","To think or talk about the past.","We reminisced about summer camp.","-isce at the end."],
+["rhyme","noun","Words that end with the same sound.","Cat and hat rhyme.","Silent h after the r."],
+["sergeant","noun","A military or police officer rank.","The sergeant called roll.","ser- then -geant."],
+["supposedly","adverb","According to what people say.","The house is supposedly haunted.","Keep the -ed: supposed-ly."],
+["truly","adverb","Honestly; really.","I'm truly sorry.","true drops its e."],
+["vengeance","noun","Punishment for a wrong done.","He swore vengeance on his rival.","-geance at the end."],
+["wholly","adverb","Completely.","I'm not wholly convinced.","whole + ly: double l, the e drops."],
+["yacht","noun","A large boat for pleasure or racing.","They spent the summer on a yacht.","Silent ch."],
+["aisle","noun","A walkway between rows of seats or shelves.","Cereal is in aisle five.","Silent s."],
+["fascinate","verb","To hold someone's attention strongly.","Space has always fascinated her.","-sc- in the middle."],
+["mileage","noun","The distance traveled, in miles.","The used car has low mileage.","Keep the e: mile-age."],
+["occurred","verb","Past tense of occur; happened.","The accident occurred at noon.","Double c, double r."],
+["plagiarize","verb","To copy someone else's work as your own.","Don't plagiarize your essay.","-gia- in the middle."]],
+"a-food":[["broccoli","noun","A green vegetable with a thick stem and tiny buds.","Eat your broccoli.","Double c, single l."],
+["cappuccino","noun","Espresso topped with steamed milk foam.","I'll have a cappuccino.","Double p, double c."],
+["mayonnaise","noun","A thick, creamy sauce made from eggs and oil.","Hold the mayonnaise, please.","Double n."],
+["restaurateur","noun","A person who owns and runs a restaurant.","The restaurateur greeted every table.","No n: restaura-teur."],
+["zucchini","noun","A long green summer squash.","We grilled zucchini with the burgers.","Double c, ends in -ini."],
+["espresso","noun","Strong coffee made by forcing steam through grounds.","He drinks espresso after dinner.","es-, not ex-."],
+["fettuccine","noun","Long, flat ribbons of pasta.","I ordered fettuccine Alfredo.","Double t, double c."],
+["bruschetta","noun","Toasted bread topped with tomatoes and garlic.","We shared bruschetta as a starter.","-sch- sounds like sk."],
+["quesadilla","noun","A tortilla filled with cheese and folded.","The kids wanted a quesadilla.","Double l sounds like y."],
+["guacamole","noun","A dip made from mashed avocado.","Pass the chips and guacamole.","gua- at the start."],
+["croissant","noun","A flaky, crescent-shaped pastry.","She had a croissant with her coffee.","-oi- and double s."],
+["hors d'oeuvre","noun","A small bite served before a meal.","Waiters passed trays of hors d'oeuvres.","Two words, apostrophe, and -oeuvre."],
+["vinaigrette","noun","A dressing of oil and vinegar.","The salad comes with a lemon vinaigrette.","vinai- then -grette."],
+["prosciutto","noun","Thin-sliced Italian dry-cured ham.","The melon was wrapped in prosciutto.","-sci- then double t."],
+["Worcestershire","noun","A tangy, dark sauce used in cooking.","Add a dash of Worcestershire.","Said wuss-ter-sher, spelled with every letter."],
+["sauerkraut","noun","Finely cut fermented cabbage.","Hot dogs with sauerkraut and mustard.","sauer- (sour in German) then -kraut."],
+["bouillon","noun","A clear broth, often from a cube.","Dissolve the bouillon in hot water.","-ouill- in the middle."],
+["cinnamon","noun","A sweet brown spice from tree bark.","Sprinkle cinnamon on the toast.","Double n, then one m."],
+["rhubarb","noun","A plant with tart red stalks used in pies.","Grandma makes strawberry rhubarb pie.","Silent h after the r."],
+["cantaloupe","noun","A melon with orange flesh.","We sliced a ripe cantaloupe.","-loupe at the end."],
+["chipotle","noun","A smoked, dried jalapeño pepper.","The sauce has a chipotle kick.","-otle at the end."],
+["sommelier","noun","A wine expert at a restaurant.","The sommelier suggested a red.","Double m, ends in -ier."],
+["liqueur","noun","A sweet, flavored alcoholic drink.","Coffee liqueur goes in the tiramisu.","-ueur at the end."],
+["champagne","noun","A sparkling wine from France.","They toasted with champagne.","-agne at the end."],
+["mozzarella","noun","A soft white Italian cheese.","Top the pizza with mozzarella.","Double z, double l."],
+["tiramisu","noun","An Italian dessert of coffee-soaked cake and cream.","We split a tiramisu.","tira-mi-su."],
+["jambalaya","noun","A Louisiana rice dish with meat and spices.","She cooked a pot of jambalaya.","jamba-laya."],
+["bologna","noun","A smoked sausage often sliced for sandwiches.","A bologna sandwich on white bread.","Said baloney, spelled -ogna."],
+["meringue","noun","Whipped egg whites and sugar, baked until crisp.","Lemon pie with toasted meringue.","-ingue at the end."],
+["ricotta","noun","A soft, mild Italian cheese.","Lasagna needs plenty of ricotta.","One c, double t."]],
+"a-borrowed":[["kindergarten","noun","A school year for young children before first grade.","My son starts kindergarten in the fall.","-garten, not -garden."],
+["schadenfreude","noun","Pleasure at someone else's bad luck.","He felt a little schadenfreude when his rival lost.","-freude at the end."],
+["doppelganger","noun","Someone who looks exactly like another person.","I saw your doppelganger at the store.","Double p, -ganger."],
+["zeitgeist","noun","The mood or spirit of a time.","The song captured the zeitgeist of the 90s.","-ei- twice."],
+["poltergeist","noun","A ghost that makes noise and moves things.","They blamed the noises on a poltergeist.","-geist at the end."],
+["kitsch","noun","Art or objects in cheesy, over-the-top taste.","The diner was full of fifties kitsch.","-tsch at the end."],
+["faux pas","noun","An embarrassing social mistake.","Wearing white to a wedding is a faux pas.","Two words, silent x and s."],
+["potpourri","noun","A mix of dried petals and spices for scent.","A bowl of potpourri sat on the table.","Silent t, double r."],
+["renaissance","noun","A revival of art and learning.","The city is having a cultural renaissance.","-aiss- then -ance."],
+["reservoir","noun","A large natural or artificial lake for water.","The town gets water from the reservoir.","-voir at the end."],
+["bouquet","noun","A bunch of flowers.","The bride tossed her bouquet.","-quet sounds like kay."],
+["camaraderie","noun","Friendship and trust within a group.","The team has great camaraderie.","camara-, then -derie."],
+["repertoire","noun","All the pieces a performer can do.","Her repertoire includes jazz and blues.","-toire at the end."],
+["souvenir","noun","Something kept to remember a place.","We bought a souvenir mug.","sou- then -venir."],
+["graffiti","noun","Writing or drawings sprayed on walls.","The bridge was covered in graffiti.","Double f, one t."],
+["paparazzi","noun","Photographers who chase celebrities.","The paparazzi waited outside the hotel.","One p in the middle, double z."],
+["virtuoso","noun","A highly skilled musician or performer.","The violin virtuoso got a standing ovation.","virtu + oso."],
+["staccato","adjective","Played with short, separate notes.","Play these notes staccato.","Double c, one t."],
+["a cappella","adverb","Sung without instruments.","The choir sang a cappella.","Two words, double p, double l."],
+["aficionado","noun","A passionate fan of something.","He is a jazz aficionado.","One f, -cion-."],
+["guerrilla","noun","A fighter in a small independent group.","Guerrilla marketing uses surprise tactics.","Double r, double l. Not gorilla."],
+["tsunami","noun","A huge sea wave caused by an earthquake.","The tsunami warning was lifted.","Silent t at the start."],
+["karaoke","noun","Singing along to recorded music.","Karaoke night is Thursday.","kara-oke."],
+["pajamas","noun","Clothes for sleeping.","The kids are already in their pajamas.","pa-ja-mas."],
+["fuchsia","noun","A vivid purplish-pink colour, named after a flower.","She painted her nails fuchsia.","Named for Fuchs: f-u-c-h-s."],
+["smorgasbord","noun","A wide variety; a buffet of many dishes.","The fair was a smorgasbord of fried food.","smorgas + bord."],
+["chutzpah","noun","Bold nerve or audacity.","It took chutzpah to ask for a raise on day one.","-tzp- in the middle."],
+["entrée","noun","The main course of a meal.","The entrée comes with two sides.","Ends in -ée (often written entree)."],
+["ballet","noun","A graceful dance form that tells a story.","She has taken ballet since age four.","Double l, silent t."],
+["naive","adjective","Lacking experience; too trusting.","It was naive to think it would be easy.","-ai- then -ve."]],
+"a-science":[["diarrhea","noun","Frequent, loose bowel movements.","Bad water can cause diarrhea.","-rrh- in the middle."],
+["Fahrenheit","noun","A temperature scale where water freezes at 32 degrees.","It was 90 degrees Fahrenheit.","-ahr- then -heit."],
+["Celsius","noun","A temperature scale where water freezes at 0 degrees.","It is 20 degrees Celsius.","Cel-, then -sius."],
+["anesthesia","noun","Drugs that stop you feeling pain during surgery.","She was under anesthesia for an hour.","-sth- in the middle."],
+["rheumatism","noun","Pain and stiffness in joints or muscles.","Grandpa's rheumatism acts up in the rain.","rheu- at the start."],
+["psoriasis","noun","A skin condition with red, scaly patches.","Her psoriasis improved with treatment.","Silent p."],
+["ophthalmologist","noun","A doctor who treats eyes.","The ophthalmologist checked my vision.","ph and th: oph-thal-."],
+["pharmaceutical","adjective","Having to do with medicines.","She works for a pharmaceutical company.","pharma + ceutical."],
+["chlorophyll","noun","The green substance plants use to make food.","Leaves are green because of chlorophyll.","chloro + phyll, double l."],
+["photosynthesis","noun","How plants turn sunlight into food.","Photosynthesis needs light and water.","photo + synthesis."],
+["amoeba","noun","A tiny one-celled living thing.","We saw an amoeba under the microscope.","-oe- in the middle."],
+["eczema","noun","A condition that makes skin itchy and dry.","The cream helps with her eczema.","ec-ze-ma."],
+["hemoglobin","noun","The protein in red blood cells that carries oxygen.","Her hemoglobin levels were low.","hemo + globin."],
+["esophagus","noun","The tube that carries food to the stomach.","The pill got stuck in his esophagus.","eso-pha-gus."],
+["phlegm","noun","Thick mucus from the throat.","He coughed up phlegm.","Silent g, starts with ph."],
+["sciatica","noun","Pain that runs down the back of the leg.","Her sciatica flares up when she sits too long.","sci- sounds like sigh."],
+["asthma","noun","A condition that makes breathing hard.","He uses an inhaler for asthma.","Silent th."],
+["bronchitis","noun","Swelling of the airways in the lungs.","She missed a week with bronchitis.","bronch + itis."],
+["cholesterol","noun","A fatty substance in the blood.","The doctor checked his cholesterol.","chol-, then -sterol."],
+["chromosome","noun","A thread of DNA in a cell.","Humans have 46 chromosomes.","chromo + some."],
+["hypothesis","noun","An idea to be tested by experiment.","Write your hypothesis before the experiment.","hypo + thesis."],
+["acetaminophen","noun","A common pain reliever and fever reducer.","Take acetaminophen for the headache.","aceta + mino + phen."],
+["chiropractor","noun","A practitioner who treats back and joint problems.","The chiropractor adjusted my neck.","chiro-, sounds like kai-ro."],
+["laryngitis","noun","Swelling of the voice box that makes you hoarse.","She lost her voice to laryngitis.","laryn + gitis."],
+["pharynx","noun","The part of the throat behind the mouth and nose.","The pharynx connects the nose and mouth.","-ynx at the end."],
+["ibuprofen","noun","A common anti-inflammatory pain reliever.","She took ibuprofen for her sore knee.","ibu + profen."],
+["thermometer","noun","A tool that measures temperature.","The thermometer read 101 degrees.","thermo + meter."],
+["vaccine","noun","A shot that trains the body to fight a disease.","The flu vaccine is available now.","Double c."],
+["antibiotic","noun","A medicine that kills bacteria.","The doctor prescribed an antibiotic.","anti + biotic."],
+["arteriosclerosis","noun","Hardening of the arteries.","Arteriosclerosis can lead to heart disease.","arterio + sclerosis."]],
+"a-work":[["mortgage","noun","A loan used to buy a home.","They paid off their mortgage early.","Silent t."],
+["fiduciary","adjective","Holding money or property in trust for someone.","An advisor has a fiduciary duty.","fidu-ciary."],
+["amortization","noun","Paying off a debt in regular amounts over time.","Check the loan's amortization schedule.","amort + ization."],
+["collateral","noun","Property promised to secure a loan.","The car was collateral for the loan.","Double l, then one l."],
+["bankruptcy","noun","Being legally unable to pay debts.","The company filed for bankruptcy.","Don't drop the p: bankrupt-cy."],
+["receivable","adjective","Owed and still to be paid.","Accounts receivable are up this quarter.","e before i after c."],
+["depreciation","noun","A drop in value over time.","Cars lose value fast through depreciation.","de + preciation."],
+["embezzle","verb","To steal money you were trusted to manage.","The treasurer tried to embezzle funds.","Double z."],
+["subpoena","noun","A legal order to appear in court.","She received a subpoena to testify.","Silent b, -oena at the end."],
+["plaintiff","noun","The person who brings a case to court.","The plaintiff asked for damages.","Double f."],
+["affidavit","noun","A written statement sworn to be true.","He signed an affidavit.","Double f, one d."],
+["jurisdiction","noun","The official power to make legal decisions.","The case is outside this court's jurisdiction.","juris + diction."],
+["misdemeanor","noun","A minor crime.","Jaywalking is a misdemeanor.","mis + demeanor."],
+["attorney","noun","A lawyer.","Call your attorney before you sign.","Double t, ends in -ey."],
+["liability","noun","Legal responsibility for something.","The company accepted liability.","lia + bility."],
+["personnel","noun","The people who work for an organization.","Only authorized personnel may enter.","Double n, ends in -el. Not personal."],
+["itinerary","noun","A plan for a trip.","Send me the travel itinerary.","itiner + ary."],
+["memorandum","noun","A written business note; a memo.","The memorandum went out to all staff.","memor + andum."],
+["acknowledgment","noun","Recognition that something is true or received.","Please sign the acknowledgment form.","Silent k, no e after the g."],
+["accrual","noun","An amount that builds up over time.","Vacation accrual is two days a month.","Double c, one r."],
+["actuary","noun","A person who calculates insurance risk.","The actuary ran the numbers.","actu + ary."],
+["remuneration","noun","Payment for work.","Remuneration depends on experience.","re-mu-ner-ation, not renum-."],
+["tariff","noun","A tax on imported goods.","The new tariff raised prices.","One r, double f."],
+["escrow","noun","Money held by a third party until a deal closes.","The deposit is in escrow.","es + crow."],
+["lien","noun","A legal claim on property until a debt is paid.","The bank placed a lien on the house.","i before e."],
+["entrepreneurial","adjective","Willing to start and take risks on a business.","She has an entrepreneurial spirit.","entrepreneur + ial."],
+["negotiable","adjective","Open to discussion.","The salary is negotiable.","-tiable, sounds like shuh-bul."],
+["commission","noun","Pay based on a share of sales.","She earns a commission on every sale.","Double m, double s."],
+["arbitration","noun","Settling a dispute through a neutral judge.","The case went to arbitration.","arbi + tration."],
+["solicitor","noun","A type of lawyer; also someone who asks for business.","No solicitors, says the sign.","-itor at the end."]],
+"a-places":[["Massachusetts","noun","A state in New England, home to Boston.","She grew up in Massachusetts.","Double s, then double s, double t."],
+["Mississippi","noun","A Southern state and a major river.","The Mississippi flows to the Gulf of Mexico.","M-i-double s-i-double s-i-double p-i."],
+["Cincinnati","noun","A city in southern Ohio.","They drove to Cincinnati for the game.","One c in the middle, double n."],
+["Albuquerque","noun","The largest city in New Mexico.","Hot air balloons fill the sky over Albuquerque.","-querque at the end."],
+["Connecticut","noun","A state in New England.","Hartford is the capital of Connecticut.","The middle c is silent."],
+["Pittsburgh","noun","A city in western Pennsylvania.","Pittsburgh has over 400 bridges.","Ends in -burgh."],
+["Caribbean","noun","The sea and islands southeast of the Gulf of Mexico.","They took a cruise in the Caribbean.","One r, double b."],
+["Philippines","noun","An island country in Southeast Asia.","The Philippines has over 7,000 islands.","One l, double p."],
+["Tennessee","noun","A Southern state known for country music.","Nashville is in Tennessee.","Double n, double s, double e."],
+["Hawaii","noun","A U.S. state made of islands in the Pacific.","We surfed in Hawaii.","Two i's at the end."],
+["Pennsylvania","noun","A state in the northeastern U.S.","The Liberty Bell is in Pennsylvania.","Double n, then -sylvania."],
+["Arkansas","noun","A Southern state west of the Mississippi.","Little Rock is the capital of Arkansas.","Said Ar-kan-saw, ends in -sas."],
+["Louisville","noun","A city in Kentucky famous for the Derby.","The Kentucky Derby is held in Louisville.","Louis + ville."],
+["Mediterranean","noun","The sea between Europe and Africa.","They sailed the Mediterranean.","One d, one t, double r."],
+["Himalayas","noun","The mountain range that includes Mount Everest.","They trekked in the Himalayas.","Hima-layas."],
+["Reykjavik","noun","The capital of Iceland.","They saw the northern lights near Reykjavik.","Reyk-ja-vik."],
+["Mesopotamia","noun","An ancient region between two rivers in the Middle East.","Writing began in Mesopotamia.","Meso + potamia."],
+["Antarctica","noun","The icy continent at the South Pole.","Penguins live in Antarctica.","Don't skip the first c: Ant-arc-tica."],
+["Portuguese","noun","The language of Portugal and Brazil.","She speaks fluent Portuguese.","-guese at the end."],
+["Shakespeare","noun","The English playwright of Hamlet and Macbeth.","We read Shakespeare in English class.","Shake + speare."],
+["Beethoven","noun","The German composer of the Fifth Symphony.","The orchestra played Beethoven.","Double e, then -hoven."],
+["Michelangelo","noun","The Italian artist who painted the Sistine Chapel.","Michelangelo carved the statue of David.","Michel + angelo."],
+["Tchaikovsky","noun","The Russian composer of The Nutcracker.","The ballet uses music by Tchaikovsky.","Starts with Tch."],
+["Nietzsche","noun","A German philosopher.","He quoted Nietzsche in his essay.","-tzsch- in the middle."],
+["Schenectady","noun","A city in upstate New York.","He works for a company in Schenectady.","Sche-nec-tady."],
+["Saskatchewan","noun","A province in central Canada.","Saskatchewan has huge wheat fields.","Sas-katch-ewan."],
+["Copenhagen","noun","The capital of Denmark.","They biked around Copenhagen.","Copen + hagen."],
+["Michigan","noun","A Midwest state shaped like a mitten.","Detroit is in Michigan.","ch sounds like sh."],
+["Illinois","noun","A Midwest state, home to Chicago.","Chicago is the largest city in Illinois.","Silent s at the end."],
+["Leonardo da Vinci","noun","The Italian artist who painted the Mona Lisa.","Leonardo da Vinci sketched flying machines.","Three words: da is lowercase."]]
+};
+const ADULT = LEVELS.filter(l => l.adult && l.id !== "a-mix");
+WORDS["a-mix"] = ADULT.flatMap(l => WORDS[l.id].map(w => [...w.slice(0,5), l.name]));
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let uid = 1;
+
+function freshState(){
+  return {
+    slide:"title",
+    players:[
+      {id:uid++,name:"Maya",level:"g45"},
+      {id:uid++,name:"Leo",level:"k1"},
+      {id:uid++,name:"Aunt Rosa",level:"a-everyday"}
+    ],
+    examples:true,
+    settings:{strikes:2,rounds:0,timer:0,climb:false},
+    round:0, order:[], turn:0, word:null, wordLevel:1, result:null, note:"", used:[],
+    undo:null, slideNo:1
+  };
+}
+let S = freshState();
+
+/* ---------- game logic ---------- */
+function resetScores(){
+  S.players.forEach(p => Object.assign(p,{points:0,correct:0,missed:0,strikes:0,out:false,outRound:0,streak:0}));
+  S.used = [];
+}
+function active(){ return S.players.filter(p => !p.out); }
+function current(){ return S.players.find(p => p.id === S.order[S.turn]); }
+function levelFor(p){
+  const i = LADDER.indexOf(p.level);
+  if(!S.settings.climb || i < 0) return p.level;
+  return LADDER[Math.min(LADDER.length-1, i + Math.floor((S.round-1)/2))];
+}
+function letterCount(w){ return w.replace(/[^A-Za-zÀ-ÿ]/g,"").length; }
+function levelOptions(sel){
+  const opt = l => `<option value="${l.id}" ${l.id===sel?"selected":""}>${esc(l.name)} · ${esc(l.grades.replace("Adults · ",""))}</option>`;
+  return `<optgroup label="Kids">${LEVELS.filter(l=>!l.adult).map(opt).join("")}</optgroup><optgroup label="Adults">${LEVELS.filter(l=>l.adult).map(opt).join("")}</optgroup>`;
+}
+/* Word history: words each speller has been given, kept on this device.
+   Names are matched loosely: case, spaces, accents and punctuation are ignored, so "Aunt Rosa" and "aunt rosa!" are the same speller. */
+const SEEN_KEY = "bee-seen";
+function normName(n){ return String(n).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,""); }
+function loadSeen(){ try{ return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; }catch(e){ return {}; } }
+function saveSeen(h){ try{ localStorage.setItem(SEEN_KEY, JSON.stringify(h)); }catch(e){} }
+function seenFor(p){ return loadSeen()[normName(p.name)] || []; }
+function markSeen(p, word){
+  const h = loadSeen(), k = normName(p.name);
+  if(!k) return;
+  h[k] = h[k] || [];
+  if(!h[k].includes(word)) h[k].push(word);
+  saveSeen(h);
+}
+function freshOn(){ return S.settings.fresh !== false; }
+function pickWord(level, p){
+  if(p && freshOn()){
+    const seen = seenFor(p);
+    const fresh = WORDS[level].filter(w => !S.used.includes(w[0]) && !seen.includes(w[0]));
+    if(fresh.length){
+      const w = fresh[Math.floor(Math.random()*fresh.length)];
+      S.used.push(w[0]); S.repeat = false;
+      return w;
+    }
+    S.repeat = true; // this speller has had every word at this level before
+  } else S.repeat = false;
+  let pool = WORDS[level].filter(w => !S.used.includes(w[0]));
+  if(!pool.length){ S.used = S.used.filter(x => !WORDS[level].some(w => w[0] === x)); pool = WORDS[level]; }
+  const w = pool[Math.floor(Math.random()*pool.length)];
+  S.used.push(w[0]);
+  return w;
+}
+function startGame(){
+  resetScores();
+  S.round = 1; S.order = S.players.map(p => p.id); S.turn = 0; S.note = "";
+  go("ready");
+  try{ navigator.wakeLock && navigator.wakeLock.request("screen").catch(()=>{}); }catch(e){}
+}
+function showWord(){
+  const p = current();
+  S.wordLevel = levelFor(p);
+  S.word = pickWord(S.wordLevel, p);
+  go("word");
+}
+function skipWord(){
+  S.word = pickWord(S.wordLevel, current());
+  render();
+}
+function judge(ok){
+  S.undo = JSON.stringify({players:S.players,used:S.used});
+  const p = current(), pts = LV[S.wordLevel].pts;
+  markSeen(p, S.word[0]);
+  if(ok){ p.correct++; p.streak++; p.points += pts; }
+  else { p.missed++; p.streak = 0; p.strikes++; }
+  S.result = {ok, pts};
+  go("result");
+}
+function undoJudge(){
+  if(!S.undo) return;
+  const u = JSON.parse(S.undo); S.players = u.players; S.used = u.used; S.undo = null;
+  go("word");
+}
+function nextTurn(){
+  S.undo = null;
+  S.turn++;
+  if(S.turn < S.order.length){ go("ready"); return; }
+  endRound();
+}
+function endRound(){
+  const lim = S.settings.strikes, act = active();
+  const goners = act.filter(p => p.strikes >= lim);
+  S.note = "";
+  if(goners.length && goners.length === act.length && act.length > 1){
+    goners.forEach(p => p.strikes = lim - 1);
+    S.note = "Everyone left missed this round, so everyone stays in.";
+  } else if(goners.length){
+    goners.forEach(p => { p.out = true; p.outRound = S.round; });
+    S.note = goners.map(p => p.name).join(", ") + (goners.length > 1 ? " are" : " is") + " out.";
+  }
+  const left = active().length;
+  const roundsDone = S.settings.rounds && S.round >= S.settings.rounds;
+  if(left === 0 || (S.players.length > 1 && left <= 1) || roundsDone){ finish(); return; }
+  S.round++; S.order = active().map(p => p.id); S.turn = 0;
+  go("round");
+}
+function ranking(){
+  return [...S.players].sort((a,b) =>
+    (a.out - b.out) || (b.outRound - a.outRound) || (b.points - a.points) || (b.correct - a.correct) || (a.strikes - b.strikes));
+}
+function finish(){
+  const champ = ranking()[0];
+  try{
+    const hall = JSON.parse(localStorage.getItem("bee-hall") || "[]");
+    hall.unshift({name:champ.name, level:champ.level, points:champ.points, date:new Date().toLocaleDateString()});
+    localStorage.setItem("bee-hall", JSON.stringify(hall.slice(0,8)));
+  }catch(e){}
+  go("standings-final");
+}
+function hall(){ try{ return JSON.parse(localStorage.getItem("bee-hall") || "[]"); }catch(e){ return []; } }
+
+/* ---------- speech ---------- */
+function say(text){
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.rate = .85; u.lang = "en-US";
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---------- timer ---------- */
+let tick = null, left = 0;
+function startTimer(){
+  clearInterval(tick);
+  if(!S.settings.timer) return;
+  left = S.settings.timer;
+  const upd = () => {
+    const bar = $("#tbar"), lab = $("#tlab");
+    if(!bar) { clearInterval(tick); return; }
+    bar.querySelector("i").style.width = (left / S.settings.timer * 100) + "%";
+    lab.textContent = left > 0 ? left + "s left" : "Time";
+    bar.classList.toggle("done", left <= 0);
+  };
+  upd();
+  tick = setInterval(() => { left = Math.max(0, left-1); upd(); if(left <= 0) clearInterval(tick); }, 1000);
+}
+
+/* ---------- navigation ---------- */
+function go(slide){ S.slide = slide; S.slideNo++; render(); }
+
+/* ---------- slides ---------- */
+function strikesHTML(p){
+  let h = '<span class="strikes" aria-label="' + p.strikes + ' of ' + S.settings.strikes + ' strikes">';
+  for(let i=0;i<S.settings.strikes;i++) h += '<i class="' + (i < p.strikes ? "on" : "") + '"></i>';
+  return h + "</span>";
+}
+function standingsTable(){
+  const lim = S.settings.strikes;
+  return '<div class="tablewrap"><table class="standings"><thead><tr><th>Rank</th><th>Speller</th><th>Level</th><th class="num">Correct</th><th class="num">Strikes</th><th class="num">Points</th></tr></thead><tbody>' +
+    ranking().map((p,i) => '<tr class="' + (p.out ? "out" : "") + '"><td class="r">' + (i+1) + '</td><td class="n">' + esc(p.name) +
+      (p.out ? ' <span class="tag">Out · R' + p.outRound + '</span>' : "") + '</td><td>' + esc(LV[p.level].name) + '</td><td class="num">' + p.correct +
+      '</td><td class="num">' + p.strikes + '/' + lim + '</td><td class="num">' + p.points + '</td></tr>').join("") +
+    "</tbody></table></div>";
+}
+
+const SLIDES = {
+  title(){
+    return {cls:"", html:`
+      <div class="center">
+        <div class="best label">Best with · 1 to 20 spellers · one big screen · 20 minutes</div>
+        <h1 class="display">Spelling Bee</h1>
+        <p class="lead">The crowd sees the word. The speller doesn't. Stand with your back to the screen, spell it out loud, and outlast everyone to be crowned champion.</p>
+        <div class="levels">${LEVELS.filter(l=>!l.adult).map(l => `<div class="lvl"><span class="label">${l.grades}</span><b>${l.name}</b><span class="caption pts">${l.pts} pt${l.pts>1?"s":""} a word · ${WORDS[l.id].length} words</span></div>`).join("")}
+          <div class="lvl adult"><span class="label">Adults · 6 pts a word</span><b>Pick a category</b><span class="caption">${ADULT.map(l => esc(l.name) + " (" + WORDS[l.id].length + ")").join(" · ")}, or mix them all</span></div></div>
+        <div class="row"><button class="btn big" data-act="to-setup">Set up players <kbd>→</kbd></button></div>
+      </div>`};
+  },
+  setup(){
+    const s = S.settings;
+    return {cls:"parch", html:`
+      <div class="label">Step 1 of 1 · Players and rules</div>
+      <h2 class="section" style="margin-top:8px">Who's spelling tonight?</h2>
+      <div class="setup">
+        <div class="card">
+          <h3>Spellers</h3>
+          <form class="addrow" id="addform">
+            <input class="field" type="text" id="pname" placeholder="Name" maxlength="24" autocomplete="off" aria-label="Speller name">
+            <select class="field" id="plevel" aria-label="Level">${levelOptions(S.lastLevel || "g45")}</select>
+            <button class="btn" type="submit">Add speller</button>
+          </form>
+          ${S.examples ? '<p class="note">These three are examples. Remove them and add your own.</p>' : ""}
+          <ul class="plist">${S.players.map((p,i) => `<li>
+            <span class="num">${i+1}</span><span class="nmwrap"><span class="nm">${esc(p.name)}</span>${(() => { const n = seenFor(p).length; return n ? `<span class="caption">Played before · ${n} word${n>1?"s":""} seen</span>` : ""; })()}</span>
+            <select class="field" data-level="${p.id}" aria-label="Level for ${esc(p.name)}">${levelOptions(p.level)}</select>
+            <button class="x" data-remove="${p.id}" aria-label="Remove ${esc(p.name)}">×</button></li>`).join("") || '<li><span></span><span class="caption">No spellers yet. Add at least one.</span></li>'}</ul>
+        </div>
+        <div class="card">
+          <h3>House rules</h3>
+          <div class="set">
+            <label for="sStrikes">Misses before you're out</label>
+            <select class="field" id="sStrikes">${[1,2,3].map(n => `<option ${n===s.strikes?"selected":""}>${n}</option>`).join("")}</select>
+            <label for="sRounds">Game length</label>
+            <select class="field" id="sRounds">${[[0,"Until one remains"],[3,"3 rounds"],[5,"5 rounds"],[8,"8 rounds"],[10,"10 rounds"]].map(([v,t]) => `<option value="${v}" ${v===s.rounds?"selected":""}>${t}</option>`).join("")}</select>
+            <label for="sTimer">Time per word</label>
+            <select class="field" id="sTimer">${[[0,"No timer"],[30,"30 seconds"],[60,"60 seconds"],[90,"90 seconds"]].map(([v,t]) => `<option value="${v}" ${v===s.timer?"selected":""}>${t}</option>`).join("")}</select>
+          </div>
+          <label class="check"><input type="checkbox" id="sClimb" ${s.climb?"checked":""}> Kids’ words get one level harder every 2 rounds (Grades 9–12 climbs into Adult Mix)</label>
+          <label class="check"><input type="checkbox" id="sFresh" ${freshOn()?"checked":""}> Give returning spellers only words they haven't had before</label>
+          ${(() => { const h = loadSeen(), people = Object.keys(h).length, words = Object.values(h).reduce((a,b) => a + b.length, 0);
+            return `<p class="note">Spellers are matched by name, ignoring capitals, spaces and punctuation. ${people ? `Remembering ${words} word${words>1?"s":""} for ${people} speller${people>1?"s":""} on this device.` : "No word history on this device yet."}</p>
+            ${people ? `<div><button class="btn quiet" data-act="clear-history">${S.clearArm ? "Tap again to clear history" : "Clear word history"}</button></div>` : ""}`; })()}
+          <p class="note">Each speller gets words at their own level. Harder words are worth more points. A speller is out after their last miss, unless everyone left misses in the same round.</p>
+        </div>
+      </div>
+      <div class="row" style="margin-top:24px"><button class="btn big" data-act="start" ${S.players.length?"":"disabled"}>Start the bee <kbd>→</kbd></button></div>`};
+  },
+  round(){
+    return {cls:"inv", html:`
+      <div class="center">
+        <div class="label">Round ${S.round}${S.settings.rounds ? " of " + S.settings.rounds : ""}</div>
+        <h1 class="display">${S.note ? esc(S.note) : "Next round."}</h1>
+        <p class="lead" style="color:var(--on-inverse-soft)">${active().length} speller${active().length>1?"s":""} still standing: ${active().map(p => esc(p.name)).join(", ")}.</p>
+        <div class="row"><button class="btn big" data-act="ready">Start round ${S.round} <kbd>→</kbd></button></div>
+      </div>`};
+  },
+  ready(){
+    const p = current(), lv = levelFor(p);
+    return {cls:"", html:`
+      <div class="center">
+        <div class="label">Round ${S.round} · Speller ${S.turn+1} of ${S.order.length}</div>
+        <h1 class="nextname">${esc(p.name)}</h1>
+        <div class="row"><span class="tag blue">${esc(LV[lv].name)}</span><span class="caption">${esc(LV[lv].grades)}</span>${strikesHTML(p)}<span class="caption">${p.points} pts</span></div>
+        <div class="turnaround"><span class="dot"></span>Turn your back to the screen. Host, show the word when ready.</div>
+        <div class="row"><button class="btn big" data-act="show">Show the word <kbd>→</kbd></button></div>
+      </div>`};
+  },
+  word(){
+    const p = current(), [w,pos,def,sent,trap,cat] = S.word, lv = LV[S.wordLevel];
+    const tiles = [...w].map(c => c === " " ? '<span class="gap"></span>' : `<span>${esc(c)}</span>`).join("");
+    return {cls:"", html:`
+      <div class="wordtop">
+        <div class="who">${esc(p.name)} <span class="tag blue">${esc(lv.name)} · ${lv.pts} pt${lv.pts>1?"s":""}</span>${strikesHTML(p)}${S.repeat ? '<span class="tag" title="This speller has had every word at this level in past games">Seen before</span>' : ""}</div>
+        <div class="label">Round ${S.round} · ${letterCount(w)} letters${cat ? " · " + esc(cat) : ""}</div>
+      </div>
+      <div class="wordstack">
+        <div class="bigword">${esc(w)}</div>
+        <div class="tiles" aria-hidden="true">${tiles}</div>
+        ${S.settings.timer ? '<div><div class="timer" id="tbar"><i style="width:100%"></i></div><div class="caption" id="tlab" style="margin-top:6px"></div></div>' : ""}
+        <div class="meaning">
+          <div class="mcard"><span class="label">Definition</span><p><span class="pos">${esc(pos)}.</span> ${esc(def)}</p></div>
+          <div class="mcard"><span class="label">In a sentence</span><p>${esc(sent)}</p></div>
+          <div class="mcard trap"><span class="label">Spelling trap</span><p>${esc(trap || "No tricks here. Just spell it clean.")}</p></div>
+        </div>
+      </div>`};
+  },
+  result(){
+    const p = current(), r = S.result, w = S.word[0], lim = S.settings.strikes;
+    const outNow = !r.ok && p.strikes >= lim;
+    return {cls: r.ok ? "" : "parch", html:`
+      <div class="center">
+        <div class="label">${esc(p.name)} · ${esc(w)}</div>
+        <h1 class="verdict">${r.ok ? "Correct." : "Not quite."}</h1>
+        <div class="pointsline">${r.ok
+          ? `<span class="dot"></span>+${r.pts} point${r.pts>1?"s":""} · ${p.points} total${p.streak>=3 ? " · " + p.streak + " in a row" : ""}`
+          : `${strikesHTML(p)} Strike ${p.strikes} of ${lim}${outNow ? " · out at the end of the round unless everyone misses" : ""}`}</div>
+        ${r.ok ? "" : `<p class="lead">The correct spelling: <b style="color:var(--ink);font-weight:600;letter-spacing:.04em">${esc(w.toUpperCase().split("").join(" "))}</b></p>`}
+        <div class="row">
+          <button class="btn big" data-act="next">${S.turn+1 < S.order.length ? "Next speller" : "End round " + S.round} <kbd>→</kbd></button>
+          <button class="btn quiet" data-act="standings">Standings</button>
+          <button class="btn quiet" data-act="undo">Undo call</button>
+        </div>
+      </div>`};
+  },
+  standings(){
+    return {cls:"parch", html:`
+      <div class="label">Round ${S.round} · Live standings</div>
+      <h2 class="section" style="margin:8px 0 24px">Who's on top</h2>
+      ${standingsTable()}
+      <div class="row" style="margin-top:24px"><button class="btn big" data-act="back-result">Back to the game <kbd>→</kbd></button></div>`};
+  },
+  "standings-final"(){
+    const c = ranking()[0];
+    return {cls:"inv", html:`
+      <div class="center">
+        <div class="label">Your champion · ${S.round} round${S.round>1?"s":""}</div>
+        <h1 class="champ">${esc(c.name)}</h1>
+        <div class="statrow">
+          <div class="stat"><b>${c.points}</b><span class="label">Points</span></div>
+          <div class="stat"><b>${c.correct}</b><span class="label">Words spelled</span></div>
+          <div class="stat"><b>${esc(LV[c.level].name)}</b><span class="label">${esc(LV[c.level].grades)}</span></div>
+        </div>
+        <div class="row"><button class="btn big" data-act="final-table">See full rankings <kbd>→</kbd></button></div>
+      </div>`};
+  },
+  final(){
+    const h = hall();
+    return {cls:"", html:`
+      <div class="label">Final rankings</div>
+      <h2 class="section" style="margin:8px 0 24px">The full board</h2>
+      <div class="split">
+        ${standingsTable()}
+        <div class="card"><h3>Hall of champions</h3>
+          ${h.length ? '<ul class="hall">' + h.map(x => `<li>${esc(x.name)} <span>${esc(x.date)} · ${x.points} pts · ${esc(LV[x.level]?.name||"")}</span></li>`).join("") + "</ul>" : '<p class="note">Champions from this screen show up here.</p>'}
+          <p class="note">Saved on this device only.</p></div>
+      </div>
+      <div class="row" style="margin-top:24px">
+        <button class="btn big" data-act="again">Rematch, same spellers</button>
+        <button class="btn quiet" data-act="to-setup">Change players</button>
+      </div>`};
+  }
+};
+
+/* ---------- host bar ---------- */
+function barHTML(){
+  const sl = S.slide;
+  let left = "", right = "";
+  if(sl === "word"){
+    left = `<button class="btn quiet" data-act="say">Say word <kbd>Space</kbd></button>
+      <button class="btn quiet" data-act="say-def">Read definition <kbd>D</kbd></button>
+      <button class="btn quiet" data-act="say-sent">Read sentence <kbd>E</kbd></button>
+      <button class="btn quiet" data-act="skip">New word <kbd>N</kbd></button>`;
+    right = `<button class="btn ghost" data-act="wrong">Incorrect <kbd>X</kbd></button>
+      <button class="btn" data-act="right">Correct <kbd>C</kbd></button>`;
+  } else {
+    left = `<span class="credit">Spelling Bee · made by Kyle Bautista</span>`;
+    right = `${S.round && !["title","setup"].includes(sl) ? '<button class="btn quiet" data-act="quit">End game</button>' : ""}
+      <button class="btn quiet" data-act="fullscreen">Full screen</button>
+      <span class="counter">Slide ${S.slideNo}</span>`;
+  }
+  return `<div class="grp">${left}</div><div class="grp">${right}</div>`;
+}
+
+let returnTo = "result";
+function render(){
+  clearInterval(tick);
+  const s = SLIDES[S.slide]();
+  $("#stage").innerHTML = `<section class="slide ${s.cls}" aria-live="polite">${s.html}</section>`;
+  $("#bar").innerHTML = barHTML();
+  if(S.slide === "word") startTimer();
+  if(S.slide === "setup") wireSetup();
+}
+
+function wireSetup(){
+  $("#addform").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = $("#pname").value.trim(); if(!n) { $("#pname").focus(); return; }
+    if(S.examples){ S.examples = false; }
+    S.lastLevel = $("#plevel").value;
+    S.players.push({id:uid++, name:n, level:S.lastLevel});
+    render(); $("#pname").focus();
+  });
+  document.querySelectorAll("[data-level]").forEach(el => el.addEventListener("change", () => {
+    S.players.find(p => p.id === +el.dataset.level).level = el.value;
+  }));
+  document.querySelectorAll("[data-remove]").forEach(el => el.addEventListener("click", () => {
+    S.players = S.players.filter(p => p.id !== +el.dataset.remove);
+    if(!S.players.length) S.examples = false;
+    render();
+  }));
+  $("#sStrikes").addEventListener("change", e => S.settings.strikes = +e.target.value);
+  $("#sRounds").addEventListener("change", e => S.settings.rounds = +e.target.value);
+  $("#sTimer").addEventListener("change", e => S.settings.timer = +e.target.value);
+  $("#sClimb").addEventListener("change", e => S.settings.climb = e.target.checked);
+  $("#sFresh").addEventListener("change", e => S.settings.fresh = e.target.checked);
+}
+
+const ACTIONS = {
+  "to-setup": () => go("setup"),
+  start: () => { if(S.players.length) startGame(); },
+  ready: () => go("ready"),
+  show: showWord,
+  skip: skipWord,
+  right: () => judge(true),
+  wrong: () => judge(false),
+  undo: undoJudge,
+  next: nextTurn,
+  standings: () => { returnTo = S.slide; go("standings"); },
+  "back-result": () => go(returnTo),
+  "final-table": () => go("final"),
+  "clear-history": () => {
+    if(!S.clearArm){ S.clearArm = true; render(); setTimeout(() => { if(S.clearArm){ S.clearArm = false; if(S.slide === "setup") render(); } }, 4000); return; }
+    S.clearArm = false; saveSeen({}); render();
+  },
+  again: startGame,
+  quit: finish,
+  say: () => say(S.word[0]),
+  "say-def": () => say(S.word[2]),
+  "say-sent": () => say(S.word[3]),
+  fullscreen: () => { try{ const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : d.requestFullscreen()).catch(()=>{}); }catch(e){} }
+};
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if(b && !b.disabled){ ACTIONS[b.dataset.act](); }
+});
+
+// Advance like a slideshow: right arrow, Enter, or Page Down moves to the next slide.
+function advance(){
+  const map = {title:"to-setup", setup:"start", round:"ready", ready:"show", result:"next", standings:"back-result", "standings-final":"final-table"};
+  const a = map[S.slide]; if(a) ACTIONS[a]();
+}
+document.addEventListener("keydown", e => {
+  if(e.target.closest("input,select,textarea")) return;
+  const k = e.key.toLowerCase();
+  if(S.slide === "word"){
+    if(k === "c") ACTIONS.right();
+    else if(k === "x") ACTIONS.wrong();
+    else if(k === "n") ACTIONS.skip();
+    else if(k === " ") { e.preventDefault(); ACTIONS.say(); }
+    else if(k === "d") ACTIONS["say-def"]();
+    else if(k === "e") ACTIONS["say-sent"]();
+    return;
+  }
+  if(["arrowright","enter","pagedown"," "].includes(k)){
+    if(e.target.closest("button") && (k === "enter" || k === " ")) return;
+    e.preventDefault(); advance();
+  }
+});
+
+// Keep the game going across live updates of the page.
+window.claude?.hot?.snapshot?.(() => ({S, uid}));
+const boot = d => { if(d && d.S && d.S.players.every(p => LV[p.level])){ S = d.S; uid = d.uid || uid; } render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
